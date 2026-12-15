@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Наші спогади</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --pink: #f7c8c8;
+    --pink-deep: #e88a8a;
+    --ink: #3a2e2e;
+    --card: #ffffff;
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    background: linear-gradient(160deg, #ffe3e3 0%, #f7c8c8 45%, #f0b8c0 100%);
+    color: var(--ink);
+    overflow-x: hidden;
+  }
+
+  header {
+    text-align: center;
+    padding: 60px 20px 20px;
+  }
+
+  header h1 { font-size: clamp(2.2rem, 6vw, 3.5rem); font-weight: 700; letter-spacing: 1px; }
+  header h1 .heart { color: var(--pink-deep); }
+  header p { margin-top: 10px; opacity: .65; font-size: 1.05rem; }
+
+  .counter {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 6px 18px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.55);
+    font-size: .9rem;
+  }
+
+  .status {
+    margin-top: 10px;
+    font-size: .85rem;
+    color: #b07676;
+    min-height: 1.2em;
+  }
+
+  .bg-heart {
+    position: fixed; bottom: -40px; font-size: 22px;
+    color: rgba(232,138,138,.35);
+    animation: floatUp linear infinite;
+    pointer-events: none; z-index: 0;
+  }
+  @keyframes floatUp { to { transform: translateY(-110vh) rotate(25deg); opacity: 0; } }
+
+  .grid {
+    position: relative; z-index: 1;
+    max-width: 1100px; margin: 40px auto 80px; padding: 0 24px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 28px;
+  }
+
+  .card {
+    position: relative;
+    background: var(--card);
+    padding: 14px 14px 18px;
+    border-radius: 6px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.12);
+    transform: rotate(var(--tilt, 0deg));
+    transition: transform .25s ease, box-shadow .25s ease;
+    cursor: pointer;
+    animation: popIn .4s ease backwards;
+  }
+  .card:hover { transform: rotate(0deg) translateY(-6px) scale(1.02); box-shadow: 0 18px 40px rgba(0,0,0,.18); }
+  @keyframes popIn { from { opacity: 0; transform: scale(.85); } to { opacity: 1; } }
+
+  .card img { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 3px; display: block; background: #eee; }
+  .card h3 { margin-top: 14px; font-size: 1.25rem; font-weight: 600; }
+  .card .date { margin-top: 4px; opacity: .55; font-size: .92rem; }
+
+  .card .del {
+    position: absolute; top: 8px; right: 10px;
+    border: none; background: rgba(0,0,0,.45); color: #fff;
+    width: 28px; height: 28px; border-radius: 50%;
+    cursor: pointer; font-size: 14px; opacity: 0; transition: opacity .2s;
+  }
+  .card:hover .del { opacity: 1; }
+
+  .add-card {
+    border: 3px dashed var(--pink-deep);
+    background: rgba(255,255,255,.35);
+    border-radius: 6px; min-height: 360px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    cursor: pointer; color: var(--pink-deep);
+    transition: background .25s, transform .25s;
+    animation: popIn .4s ease backwards;
+  }
+  .add-card:hover { background: rgba(255,255,255,.65); transform: translateY(-6px); }
+  .add-card .plus { font-size: 64px; line-height: 1; font-weight: 200; }
+  .add-card span { font-size: 1rem; font-weight: 600; }
+
+  .arrow-hint {
+    position: relative; z-index: 1; text-align: center;
+    color: var(--pink-deep); font-size: 1.05rem; font-weight: 600; margin-top: 30px;
+  }
+  .arrow-hint svg { display: block; margin: 6px auto 0; }
+
+  .modal {
+    position: fixed; inset: 0;
+    background: rgba(30,15,15,.55); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 100; padding: 20px;
+  }
+  .modal.open { display: flex; }
+  .modal-box { background: #fff; border-radius: 16px; padding: 28px; width: 100%; max-width: 420px; animation: popIn .3s ease; }
+  .modal-box h2 { margin-bottom: 18px; }
+
+  .drop {
+    border: 2px dashed #d9a0a0; border-radius: 12px; padding: 26px 12px;
+    text-align: center; color: #a97a7a; cursor: pointer;
+    transition: background .2s; margin-bottom: 14px;
+  }
+  .drop:hover, .drop.over { background: #fdf0f0; }
+  .drop img { max-width: 100%; max-height: 180px; border-radius: 8px; margin-top: 10px; }
+
+  .modal-box input[type="text"], .modal-box input[type="date"] {
+    width: 100%; padding: 12px 14px; margin-bottom: 14px;
+    border: 1px solid #e5c5c5; border-radius: 10px;
+    font-size: 1rem; font-family: inherit;
+  }
+  .modal-box input:focus { outline: 2px solid var(--pink-deep); border-color: transparent; }
+
+  .modal-actions { display: flex; gap: 10px; }
+  .btn { flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 1rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .btn-save { background: var(--pink-deep); color: #fff; }
+  .btn-save:hover { background: #d76f6f; }
+  .btn-cancel { background: #f1e4e4; color: var(--ink); }
+
+  .lightbox {
+    position: fixed; inset: 0; background: rgba(20,10,10,.85);
+    display: none; align-items: center; justify-content: center;
+    z-index: 200; flex-direction: column; gap: 14px; padding: 24px;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 92vw; max-height: 75vh; border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .lightbox h3 { color: #fff; font-size: 1.5rem; }
+  .lightbox p { color: rgba(255,255,255,.7); }
+  .lightbox .close { position: absolute; top: 20px; right: 26px; background: none; border: none; color: #fff; font-size: 36px; cursor: pointer; }
+
+  footer { text-align: center; padding: 0 20px 50px; opacity: .55; font-size: .9rem; position: relative; z-index: 1; }
+</style>
+<base target="_blank">
+</head>
+<body>
+
+<header>
+  <h1>Наші спогади <span class="heart">❤</span></h1>
+  <p>Кожен момент — це скарб. Зберігаємо їх тут.</p>
+  <div class="counter">Збережено спогадів: <span id="count">0</span></div>
+  <div class="status" id="status"></div>
+</header>
+
+<div class="arrow-hint">
+  Щоб додати новий спогад — натисни на пунктирну картку
+  <svg width="90" height="70" viewBox="0 0 90 70">
+    <path d="M45 5 C 80 10, 85 40, 60 60" fill="none" stroke="#e05260" stroke-width="5" stroke-linecap="round"/>
+    <path d="M60 60 l-16 -4 M60 60 l-2 -16" fill="none" stroke="#e05260" stroke-width="5" stroke-linecap="round"/>
+  </svg>
+</div>
+
+<main class="grid" id="grid">
+  <div class="add-card" id="addCard">
+    <div class="plus">+</div>
+    <span>Додати спогад</span>
+  </div>
+</main>
+
+<footer>Зроблено з любов'ю · тут будуть лише наші найкращі моменти</footer>
+
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h2>Новий спогад</h2>
+    <div class="drop" id="drop">
+      Натисни або перетягни фото сюди
+      <input type="file" id="file" accept="image/*" hidden>
+      <img id="preview" hidden>
+    </div>
+    <input type="text" id="title" placeholder="Назва спогаду (напр. «Перша прогулянка»)">
+    <input type="date" id="date">
+    <div class="modal-actions">
+      <button class="btn btn-cancel" id="cancelBtn">Скасувати</button>
+      <button class="btn btn-save" id="saveBtn">Зберегти ❤</button>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox">
+  <button class="close" id="lbClose">×</button>
+  <img id="lbImg">
+  <h3 id="lbTitle"></h3>
+  <p id="lbDate"></p>
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script>
+/* ============================================================
+   КОНФІГ FIREBASE — проєкт Our Story
+   ============================================================ */
+const firebaseConfig = {
+  apiKey: "AIzaSyC6dDyKvvbljxilnri-LJoofNLmhYh3unc",
+  authDomain: "our-story-37930.firebaseapp.com",
+  databaseURL: "https://our-story-37930-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "our-story-37930",
+  storageBucket: "our-story-37930.firebasestorage.app",
+  messagingSenderId: "507819583882",
+  appId: "1:507819583882:web:d72545dff309f1c28a0073"
+};
+
+let db = null;
+let memories = [];
+
+if (!firebaseConfig.apiKey.includes("ТВІЙ")) {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+} else {
+  document.getElementById('status').textContent = '⚠️ Спочатку встав свій Firebase-конфіг у код файлу';
+}
+
+const GRID     = document.getElementById('grid');
+const ADD_CARD = document.getElementById('addCard');
+const MODAL    = document.getElementById('modal');
+const DROP     = document.getElementById('drop');
+const FILE     = document.getElementById('file');
+const PREVIEW  = document.getElementById('preview');
+const TITLE    = document.getElementById('title');
+const DATE     = document.getElementById('date');
+const COUNT    = document.getElementById('count');
+const STATUS   = document.getElementById('status');
+const LIGHTBOX = document.getElementById('lightbox');
+
+let photoData = null;
+let demoShown = false;
+
+/* ===== Отримання даних у реальному часі ===== */
+if (db) {
+  db.ref('memories').on('value', snap => {
+    const val = snap.val() || {};
+    memories = Object.entries(val)
+      .map(([id, m]) => ({ id, ...m }))
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    STATUS.textContent = '☁️ Підключено до хмари — зміни видно одразу';
+    render();
+  }, () => {
+    STATUS.textContent = '⚠️ Немає з\'єднання з базою. Перевір конфіг або правила.';
+  });
+}
+
+function fmtDate(d) {
+  if (!d) return '';
+  const months = ['січ','лют','бер','квіт','трав','черв','лип','серп','вер','жовт','лист','груд'];
+  const [y, m, day] = d.split('-');
+  return `${day} ${months[+m - 1]}. ${y} р.`;
+}
+
+function render() {
+  GRID.querySelectorAll('.card').forEach(c => c.remove());
+
+  /* Якщо база порожня і ми ще не показували приклад — показуємо один раз */
+  if (memories.length === 0 && !demoShown && db) {
+    demoShown = true;
+    const demo = document.createElement('div');
+    demo.className = 'card';
+    demo.style.setProperty('--tilt', '-2deg');
+    const img = document.createElement('img');
+    img.src = makeDemoPhoto();
+    const h = document.createElement('h3'); h.textContent = 'Тут будуть наші спогади';
+    const d = document.createElement('div'); d.className = 'date'; d.textContent = 'Додай перший!';
+    demo.append(img, h, d);
+    GRID.insertBefore(demo, ADD_CARD);
+  }
+
+  memories.forEach((m, i) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.setProperty('--tilt', ((i % 2 ? 1 : -1) * (1 + i % 3)) + 'deg');
+    card.style.animationDelay = (i * 0.06) + 's';
+
+    const img = document.createElement('img');
+    img.src = m.photo;
+    img.alt = m.title;
+
+    const h = document.createElement('h3');
+    h.textContent = m.title;
+
+    const d = document.createElement('div');
+    d.className = 'date';
+    d.textContent = fmtDate(m.date);
+
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = '✕';
+    del.title = 'Видалити';
+    del.onclick = (e) => {
+      e.stopPropagation();
+      if (confirm('Видалити цей спогад?')) {
+        db.ref('memories/' + m.id).remove();
+      }
+    };
+
+    card.append(img, h, d, del);
+    card.onclick = () => openLightbox(m);
+    GRID.insertBefore(card, ADD_CARD);
+  });
+  COUNT.textContent = memories.length;
+}
+
+function makeDemoPhoto() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 400;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 400);
+  g.addColorStop(0, '#2b3a67'); g.addColorStop(.6, '#e2725b'); g.addColorStop(1, '#f2a65a');
+  x.fillStyle = g; x.fillRect(0, 0, 400, 400);
+  x.fillStyle = 'rgba(255,255,255,.9)';
+  x.font = '26px Segoe UI'; x.textAlign = 'center';
+  x.fillText('Ваше перше фото', 200, 200);
+  return c.toDataURL();
+}
+
+/* ===== Модалка ===== */
+function openModal() {
+  if (!db) { alert('Спочатку налаштуй Firebase (див. інструкцію)'); return; }
+  MODAL.classList.add('open');
+  photoData = null; PREVIEW.hidden = true; FILE.value = '';
+  TITLE.value = ''; DATE.value = new Date().toISOString().slice(0, 10);
+}
+function closeModal() { MODAL.classList.remove('open'); }
+
+ADD_CARD.onclick = openModal;
+document.getElementById('cancelBtn').onclick = closeModal;
+MODAL.onclick = (e) => { if (e.target === MODAL) closeModal(); };
+
+DROP.onclick = () => FILE.click();
+DROP.ondragover = (e) => { e.preventDefault(); DROP.classList.add('over'); };
+DROP.ondragleave = () => DROP.classList.remove('over');
+DROP.ondrop = (e) => { e.preventDefault(); DROP.classList.remove('over'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); };
+FILE.onchange = () => { if (FILE.files[0]) loadFile(FILE.files[0]); };
+
+/* Стиснення фото, щоб не перевантажувати базу */
+function loadFile(f) {
+  const r = new FileReader();
+  r.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 900;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = img.width * scale;
+      c.height = img.height * scale;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      photoData = c.toDataURL('image/jpeg', 0.82);
+      PREVIEW.src = photoData;
+      PREVIEW.hidden = false;
+    };
+    img.src = r.result;
+  };
+  r.readAsDataURL(f);
+}
+
+document.getElementById('saveBtn').onclick = () => {
+  if (!photoData) { alert('Додай фото 🙂'); return; }
+  const btn = document.getElementById('saveBtn');
+  btn.textContent = 'Зберігаю...';
+  btn.disabled = true;
+  db.ref('memories').push({
+    title: TITLE.value.trim() || 'Спогад',
+    date: DATE.value,
+    photo: photoData,
+    createdAt: firebase.database.ServerValue.TIMESTAMP
+  }).then(() => {
+    closeModal();
+    btn.textContent = 'Зберегти ❤';
+    btn.disabled = false;
+  });
+};
+
+/* ===== Lightbox ===== */
+function openLightbox(m) {
+  document.getElementById('lbImg').src = m.photo;
+  document.getElementById('lbTitle').textContent = m.title;
+  document.getElementById('lbDate').textContent = fmtDate(m.date);
+  LIGHTBOX.classList.add('open');
+}
+document.getElementById('lbClose').onclick = () => LIGHTBOX.classList.remove('open');
+LIGHTBOX.onclick = (e) => { if (e.target === LIGHTBOX) LIGHTBOX.classList.remove('open'); };
+
+/* ===== Плаваючі сердечка ===== */
+function spawnHeart() {
+  const h = document.createElement('div');
+  h.className = 'bg-heart';
+  h.textContent = '❤';
+  h.style.left = Math.random() * 100 + 'vw';
+  h.style.animationDuration = (6 + Math.random() * 6) + 's';
+  h.style.fontSize = (14 + Math.random() * 20) + 'px';
+  document.body.appendChild(h);
+  setTimeout(() => h.remove(), 12000);
+}
+setInterval(spawnHeart, 1400);
+for (let i = 0; i < 5; i++) setTimeout(spawnHeart, i * 400);
+
+render();
+</script>
+</body>
+</html>
