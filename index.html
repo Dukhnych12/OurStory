@@ -88,6 +88,7 @@
   .card:hover .del { opacity: 1; }
 
   .add-card {
+    position: relative;
     border: 3px dashed var(--pink-deep);
     background: rgba(255,255,255,.35);
     border-radius: 6px; min-height: 360px;
@@ -100,11 +101,18 @@
   .add-card .plus { font-size: 64px; line-height: 1; font-weight: 200; }
   .add-card span { font-size: 1rem; font-weight: 600; }
 
-  .arrow-hint {
-    position: relative; z-index: 1; text-align: center;
-    color: var(--pink-deep); font-size: 1.05rem; font-weight: 600; margin-top: 30px;
+  /* стрілочка-дудл, як на ескізі */
+  .add-card .doodle {
+    position: absolute;
+    top: -18px; left: -16px;
+    transform: rotate(-8deg);
+    pointer-events: none;
+    animation: wiggle 2.6s ease-in-out infinite;
   }
-  .arrow-hint svg { display: block; margin: 6px auto 0; }
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(-8deg); }
+    50% { transform: rotate(3deg) translateY(3px); }
+  }
 
   .modal {
     position: fixed; inset: 0;
@@ -150,7 +158,6 @@
 
   footer { text-align: center; padding: 0 20px 50px; opacity: .55; font-size: .9rem; position: relative; z-index: 1; }
 </style>
-<base target="_blank">
 </head>
 <body>
 
@@ -161,16 +168,12 @@
   <div class="status" id="status"></div>
 </header>
 
-<div class="arrow-hint">
-  Щоб додати новий спогад — натисни на пунктирну картку
-  <svg width="90" height="70" viewBox="0 0 90 70">
-    <path d="M45 5 C 80 10, 85 40, 60 60" fill="none" stroke="#e05260" stroke-width="5" stroke-linecap="round"/>
-    <path d="M60 60 l-16 -4 M60 60 l-2 -16" fill="none" stroke="#e05260" stroke-width="5" stroke-linecap="round"/>
-  </svg>
-</div>
-
 <main class="grid" id="grid">
   <div class="add-card" id="addCard">
+    <svg class="doodle" width="72" height="64" viewBox="0 0 72 64">
+      <path d="M62 4 C 25 8, 4 22, 20 52" fill="none" stroke="#e05260" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M20 52 l-9 -11 M20 52 l12 -6" fill="none" stroke="#e05260" stroke-width="4.5" stroke-linecap="round"/>
+    </svg>
     <div class="plus">+</div>
     <span>Додати спогад</span>
   </div>
