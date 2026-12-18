@@ -151,6 +151,28 @@
   .song-file-row .btn-cancel { flex: none; padding: 10px 14px; font-size: .9rem; }
   #songFileName { font-size: .85rem; color: #a97a7a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+  /* повноцінний програвач */
+  .player-bar {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+    z-index: 75; width: min(480px, calc(100vw - 24px));
+    background: #fff; border-radius: 16px;
+    box-shadow: 0 14px 40px rgba(0,0,0,.25);
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px;
+  }
+  .pb-play {
+    width: 42px; height: 42px; border-radius: 50%; flex: none;
+    border: none; background: var(--pink-deep); color: #fff;
+    font-size: 15px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .pb-play:hover { background: #d76f6f; }
+  .pb-mid { flex: 1; min-width: 0; }
+  .pb-title { font-size: .85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+  .pb-progress { display: flex; align-items: center; gap: 8px; font-size: .72rem; opacity: .8; }
+  .pb-progress input[type="range"] { flex: 1; accent-color: var(--pink-deep); cursor: pointer; }
+  .pb-close { border: none; background: none; font-size: 15px; cursor: pointer; color: #a97a7a; flex: none; padding: 6px; }
+
   .modal-actions { display: flex; gap: 10px; }
   .btn { flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 1rem; font-weight: 600; cursor: pointer; font-family: inherit; }
   .btn-save { background: var(--pink-deep); color: #fff; }
@@ -253,6 +275,18 @@
 <footer>Зроблено з любов'ю · тут будуть лише наші найкращі моменти</footer>
 
 <audio id="songAudio"></audio>
+<div class="player-bar" id="playerBar" hidden>
+  <button class="pb-play" id="pbPlay" title="Грати / пауза">▶</button>
+  <div class="pb-mid">
+    <div class="pb-title" id="pbTitle">♫</div>
+    <div class="pb-progress">
+      <span id="pbCur">0:00</span>
+      <input type="range" id="pbSeek" min="0" max="1000" value="0">
+      <span id="pbDur">0:00</span>
+    </div>
+  </div>
+  <button class="pb-close" id="pbClose" title="Закрити">✕</button>
+</div>
 <div class="yt-float" id="ytFloat">
   <button class="close-float" id="closeFloat" title="Зупинити">✕</button>
   <iframe id="ytFrame" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
@@ -406,7 +440,7 @@ function render() {
       lab.className = 'label';
       lab.textContent = '♫';
       media.appendChild(lab);
-      if (m.song || m.songUrl) media.onclick = (e) => { e.stopPropagation(); toggleSong(m.song, media, m.songUrl); };
+      if (m.song || m.songUrl) media.onclick = (e) => { e.stopPropagation(); toggleSong(m.song, media, m.songUrl, { title: m.songTitle, channel: m.songArtist }); };
     } else if (m.type === 'youtube') {
       media = document.createElement('img');
       media.src = 'https://img.youtube.com/vi/' + m.yt + '/hqdefault.jpg';
@@ -452,7 +486,7 @@ function render() {
       sb.className = 'song-badge';
       sb.textContent = '♫';
       sb.title = 'Пісня цього спогаду';
-      sb.onclick = (e) => { e.stopPropagation(); toggleSong(m.song, sb, m.songUrl); };
+      sb.onclick = (e) => { e.stopPropagation(); toggleSong(m.song, sb, m.songUrl, { title: m.songTitle, channel: m.songArtist }); };
       card.appendChild(sb);
     }
 
@@ -630,7 +664,8 @@ document.getElementById('saveBtn').onclick = () => {
       title, date: DATE.value,
       createdAt: firebase.database.ServerValue.TIMESTAMP,
       song, songUrl: songUrl || null,
-      songTitle: pickedSong ? pickedSong.title : null
+      songTitle: pickedSong ? pickedSong.title : null,
+      songArtist: pickedSong ? pickedSong.channel : null
     };
     if (yt)            { payload.type = 'youtube'; payload.yt = yt; }
     else if (videoUrl) { payload.type = 'video';  payload.video = videoUrl; }
@@ -687,7 +722,8 @@ let lbCurrent = null;
 /* клік по великій платівці в перегляді — відтворення */
 document.getElementById('lbVinyl').onclick = () => {
   if (lbCurrent && (lbCurrent.song || lbCurrent.songUrl)) {
-    toggleSong(lbCurrent.song, document.getElementById('lbVinyl'), lbCurrent.songUrl);
+    toggleSong(lbCurrent.song, document.getElementById('lbVinyl'), lbCurrent.songUrl,
+      { title: lbCurrent.songTitle, channel: lbCurrent.songArtist });
   }
 };
 
@@ -715,18 +751,24 @@ function stopSong() {
   const frame = document.getElementById('ytFrame');
   frame.src = '';
   document.getElementById('ytFloat').classList.remove('open');
+  document.getElementById('playerBar').hidden = true;
+  document.getElementById('pbSeek').value = 0;
+  document.getElementById('pbCur').textContent = '0:00';
 }
 
-/* ytId — посилання з YouTube; mp3Url — файл (пріоритет: грає нативно, без додатків) */
-function toggleSong(ytId, btn, mp3Url) {
+/* ytId — id з YouTube; mp3Url — файл; info — {title, channel} для програвача */
+let currentSongInfo = {};
+
+function toggleSong(ytId, btn, mp3Url, info) {
   const audio = document.getElementById('songAudio');
   if (currentSongBtn === btn) {
-    if (!audio.paused) { audio.pause(); markPaused(btn); return; }
-    if (audio.paused && audio.src) { audio.play(); markPlaying(btn); return; }
+    if (audio.src && !audio.paused) { audio.pause(); return; }
+    if (audio.src && audio.paused) { audio.play().catch(() => {}); return; }
     stopSong(); return;
   }
   stopSong();
   currentSongBtn = btn;
+  currentSongInfo = info || {};
   markPlaying(btn);
   if (mp3Url) {
     audio.src = mp3Url;
@@ -747,6 +789,51 @@ function toggleSong(ytId, btn, mp3Url) {
     });
   }
 }
+
+/* ===== Повноцінний програвач ===== */
+const AUDIO = document.getElementById('songAudio');
+
+function fmtTime(s) {
+  if (!isFinite(s) || s < 0) return '0:00';
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60);
+  return m + ':' + String(sec).padStart(2, '0');
+}
+
+function showPlayerBar() {
+  const t = currentSongInfo.title
+    ? ('♫ ' + currentSongInfo.title + (currentSongInfo.channel ? ' — ' + currentSongInfo.channel : ''))
+    : '♫ Пісня цього спогаду';
+  document.getElementById('pbTitle').textContent = t;
+  document.getElementById('playerBar').hidden = false;
+}
+
+AUDIO.addEventListener('play', () => {
+  if (currentSongBtn) markPlaying(currentSongBtn);
+  showPlayerBar();
+  document.getElementById('pbPlay').textContent = '❚❚';
+});
+AUDIO.addEventListener('pause', () => {
+  if (currentSongBtn) markPaused(currentSongBtn);
+  document.getElementById('pbPlay').textContent = '▶';
+});
+AUDIO.addEventListener('timeupdate', () => {
+  if (AUDIO.duration) {
+    document.getElementById('pbSeek').value = Math.round(AUDIO.currentTime / AUDIO.duration * 1000);
+    document.getElementById('pbCur').textContent = fmtTime(AUDIO.currentTime);
+  }
+});
+AUDIO.addEventListener('loadedmetadata', () => {
+  document.getElementById('pbDur').textContent = fmtTime(AUDIO.duration);
+});
+
+document.getElementById('pbPlay').onclick = () => {
+  if (AUDIO.paused) AUDIO.play().catch(() => {}); else AUDIO.pause();
+};
+document.getElementById('pbClose').onclick = stopSong;
+document.getElementById('pbSeek').addEventListener('input', () => {
+  if (AUDIO.duration) AUDIO.currentTime = document.getElementById('pbSeek').value / 1000 * AUDIO.duration;
+});
 
 document.getElementById('songAudio').onended = () => stopSong();
 document.getElementById('closeFloat').onclick = stopSong;
