@@ -104,14 +104,13 @@
   /* стрілочка-дудл, як на ескізі */
   .add-card .doodle {
     position: absolute;
-    top: -18px; left: -16px;
-    transform: rotate(-8deg);
+    top: 10px; left: 10px;
     pointer-events: none;
     animation: wiggle 2.6s ease-in-out infinite;
   }
   @keyframes wiggle {
-    0%, 100% { transform: rotate(-8deg); }
-    50% { transform: rotate(3deg) translateY(3px); }
+    0%, 100% { transform: rotate(0deg); }
+    50% { transform: rotate(5deg) translateY(2px); }
   }
 
   .modal {
@@ -171,8 +170,8 @@
 <main class="grid" id="grid">
   <div class="add-card" id="addCard">
     <svg class="doodle" width="72" height="64" viewBox="0 0 72 64">
-      <path d="M62 4 C 25 8, 4 22, 20 52" fill="none" stroke="#e05260" stroke-width="4.5" stroke-linecap="round"/>
-      <path d="M20 52 l-9 -11 M20 52 l12 -6" fill="none" stroke="#e05260" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M60 6 C 30 8, 10 26, 24 52" fill="none" stroke="#e05260" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M24 52 l-12 -8 M24 52 l2 -14" fill="none" stroke="#e05260" stroke-width="4.5" stroke-linecap="round"/>
     </svg>
     <div class="plus">+</div>
     <span>Додати спогад</span>
