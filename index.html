@@ -145,7 +145,7 @@
   .btn-cancel { background: #f1e4e4; color: var(--ink); }
 
   .lightbox {
-    position: fixed; inset: 0; background: rgba(20,10,10,.85);
+    position: fixed; inset: 0; background: rgba(20,10,10,.97);
     display: none; align-items: center; justify-content: center;
     z-index: 200; flex-direction: column; gap: 14px; padding: 24px;
   }
@@ -175,15 +175,17 @@
 
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* плеєр тримаємо поза екраном — звук іде, а відео не заважає */
-  .yt-holder { position: fixed; left: -9999px; top: 0; width: 320px; height: 180px; }
+  /* плеєр мініатюрний, але технічно на екрані — iOS інакше блокує відтворення */
+  .yt-holder { position: fixed; bottom: 4px; right: 4px; width: 2px; height: 2px; overflow: hidden; pointer-events: none; }
 
   /* платівка для спогаду-пісні */
   .vinyl {
     width: 100%; aspect-ratio: 1/1; border-radius: 50%;
     background: repeating-radial-gradient(circle at center, #2b2222 0 4px, #1c1515 4px 9px);
     display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: transform .2s;
   }
+  .vinyl:hover { transform: scale(1.03); }
   .vinyl .label {
     width: 40%; aspect-ratio: 1/1; border-radius: 50%;
     background: var(--pink-deep);
@@ -250,7 +252,6 @@
   <div class="vinyl lb-vinyl" id="lbVinyl" hidden><div class="label">♫</div></div>
   <h3 id="lbTitle"></h3>
   <p id="lbDate"></p>
-  <button class="btn btn-save" id="lbSong" hidden style="max-width:280px;">🎵 Слухати пісню цього спогаду</button>
 </div>
 
 <!-- Firebase -->
@@ -352,6 +353,7 @@ function render() {
       lab.className = 'label';
       lab.textContent = '♫';
       media.appendChild(lab);
+      if (m.song) media.onclick = (e) => { e.stopPropagation(); toggleSong(m.song, media); };
     } else if (m.type === 'youtube') {
       media = document.createElement('img');
       media.src = 'https://img.youtube.com/vi/' + m.yt + '/hqdefault.jpg';
@@ -392,7 +394,7 @@ function render() {
       card.appendChild(badge);
     }
 
-    if (m.song) {
+    if (m.song && m.type !== 'song') {
       const sb = document.createElement('button');
       sb.className = 'song-badge';
       sb.textContent = '♫';
@@ -564,13 +566,7 @@ function openLightbox(m) {
   }
   document.getElementById('lbTitle').textContent = m.title;
   document.getElementById('lbDate').textContent = fmtDate(m.date);
-  const lbSong = document.getElementById('lbSong');
-  if (m.song) {
-    lbSong.hidden = false;
-    lbSong.onclick = () => toggleSong(m.song, lbSong);
-  } else {
-    lbSong.hidden = true;
-  }
+  lbCurrent = m;
   LIGHTBOX.classList.add('open');
 }
 document.getElementById('lbClose').onclick = () => LIGHTBOX.classList.remove('open');
@@ -580,6 +576,12 @@ LIGHTBOX.onclick = (e) => { if (e.target === LIGHTBOX) LIGHTBOX.classList.remove
 
 /* ===== Пісня спогаду ===== */
 let currentSongBtn = null;
+let lbCurrent = null;
+
+/* клік по великій платівці в перегляді — відтворення */
+document.getElementById('lbVinyl').onclick = () => {
+  if (lbCurrent && lbCurrent.song) toggleSong(lbCurrent.song, document.getElementById('lbVinyl'));
+};
 
 function stopSong() {
   if (!currentSongBtn) return;
@@ -588,11 +590,7 @@ function stopSong() {
   document.getElementById('ytHolder').hidden = true;
   document.querySelectorAll('.vinyl.spin').forEach(v => v.classList.remove('spin'));
   currentSongBtn.classList.remove('playing');
-  if (currentSongBtn.id === 'lbSong') {
-    currentSongBtn.textContent = '🎵 Слухати пісню цього спогаду';
-  } else {
-    currentSongBtn.textContent = '♫';
-  }
+  if (currentSongBtn.tagName === 'BUTTON') currentSongBtn.textContent = '♫';
   currentSongBtn = null;
 }
 
@@ -602,14 +600,11 @@ function toggleSong(id, btn) {
   const holder = document.getElementById('ytHolder');
   const frame = document.getElementById('ytFrame');
   holder.hidden = false;
-  frame.src = 'https://www.youtube.com/embed/' + id + '?autoplay=1&rel=0';
+  frame.src = 'https://www.youtube.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1';
   currentSongBtn = btn;
   btn.classList.add('playing');
-  btn.textContent = btn.id === 'lbSong' ? '⏸ Зупинити' : '❚❚';
-  /* обертання платівки, якщо вона є на цій картці */
-  const card = btn.closest ? btn.closest('.card') : null;
-  const vinyl = card ? card.querySelector('.vinyl') : document.getElementById('lbVinyl');
-  if (vinyl) vinyl.classList.add('spin');
+  if (btn.tagName === 'BUTTON') btn.textContent = '❚❚';
+  if (btn.classList.contains('vinyl')) btn.classList.add('spin');
 }
 
 /* ===== Плаваючі сердечка ===== */
