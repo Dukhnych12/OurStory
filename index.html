@@ -175,8 +175,26 @@
 
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* плеєр мініатюрний, але технічно на екрані — iOS інакше блокує відтворення */
-  .yt-holder { position: fixed; bottom: 4px; right: 4px; width: 2px; height: 2px; overflow: hidden; pointer-events: none; }
+  /* глобально: атрибут hidden завжди ховає елемент (інакше CSS display його перекриває) */
+  [hidden] { display: none !important; }
+
+  /* плаваючий міні-плеєр: користувач натискає ▶ у самому плеєрі — це єдина дія, яку iOS приймає для відтворення */
+  .yt-float {
+    position: fixed; left: 12px; bottom: 12px; z-index: 70;
+    width: 180px; aspect-ratio: 16/9;
+    border-radius: 12px; overflow: hidden;
+    background: #000;
+    box-shadow: 0 12px 34px rgba(0,0,0,.35);
+    display: none;
+  }
+  .yt-float.open { display: block; }
+  .yt-float iframe { width: 100%; height: 100%; border: 0; }
+  .yt-float .close-float {
+    position: absolute; top: 4px; right: 4px; z-index: 2;
+    width: 24px; height: 24px; border-radius: 50%;
+    border: none; background: rgba(0,0,0,.6); color: #fff;
+    font-size: 13px; cursor: pointer; line-height: 1;
+  }
 
   /* платівка для спогаду-пісні */
   .vinyl {
@@ -221,7 +239,10 @@
 
 <footer>Зроблено з любов'ю · тут будуть лише наші найкращі моменти</footer>
 
-<div class="yt-holder" id="ytHolder" hidden><iframe id="ytFrame" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>
+<div class="yt-float" id="ytFloat">
+  <button class="close-float" id="closeFloat" title="Зупинити">✕</button>
+  <iframe id="ytFrame" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+</div>
 
 <div class="modal" id="modal">
   <div class="modal-box">
@@ -584,28 +605,30 @@ document.getElementById('lbVinyl').onclick = () => {
 };
 
 function stopSong() {
-  if (!currentSongBtn) return;
+  if (currentSongBtn) {
+    currentSongBtn.classList.remove('playing');
+    if (currentSongBtn.tagName === 'BUTTON') currentSongBtn.textContent = '♫';
+    currentSongBtn = null;
+  }
+  document.querySelectorAll('.vinyl.spin').forEach(v => v.classList.remove('spin'));
   const frame = document.getElementById('ytFrame');
   frame.src = '';
-  document.getElementById('ytHolder').hidden = true;
-  document.querySelectorAll('.vinyl.spin').forEach(v => v.classList.remove('spin'));
-  currentSongBtn.classList.remove('playing');
-  if (currentSongBtn.tagName === 'BUTTON') currentSongBtn.textContent = '♫';
-  currentSongBtn = null;
+  document.getElementById('ytFloat').classList.remove('open');
 }
 
 function toggleSong(id, btn) {
   if (currentSongBtn === btn) { stopSong(); return; }
   stopSong();
-  const holder = document.getElementById('ytHolder');
   const frame = document.getElementById('ytFrame');
-  holder.hidden = false;
-  frame.src = 'https://www.youtube.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1';
+  frame.src = 'https://www.youtube.com/embed/' + id + '?rel=0&playsinline=1';
+  document.getElementById('ytFloat').classList.add('open');
   currentSongBtn = btn;
   btn.classList.add('playing');
   if (btn.tagName === 'BUTTON') btn.textContent = '❚❚';
   if (btn.classList.contains('vinyl')) btn.classList.add('spin');
 }
+
+document.getElementById('closeFloat').onclick = stopSong;
 
 /* ===== Плаваючі сердечка ===== */
 function spawnHeart() {
