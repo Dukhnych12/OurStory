@@ -238,6 +238,7 @@
     </div>
     <input type="text" id="title" placeholder="Назва спогаду (напр. «Перша прогулянка»)">
     <input type="date" id="date">
+    <input type="text" id="ytLink" placeholder="або встав посилання на YouTube-відео замість файлу">
     <div class="modal-actions">
       <button class="btn btn-cancel" id="cancelBtn">Скасувати</button>
       <button class="btn btn-save" id="saveBtn">Зберегти ❤</button>
@@ -249,6 +250,8 @@
   <button class="close" id="lbClose">×</button>
   <img id="lbImg">
   <video id="lbVideo" hidden controls autoplay style="max-width:92vw; max-height:70vh; border-radius:10px;"></video>
+  <iframe id="lbFrame" hidden allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen
+    style="width:min(92vw, 150vh); aspect-ratio:16/9; border:0; border-radius:10px;"></iframe>
   <h3 id="lbTitle"></h3>
   <p id="lbDate"></p>
 </div>
@@ -350,7 +353,11 @@ function render() {
     card.style.animationDelay = (i * 0.06) + 's';
 
     let media;
-    if (m.type === 'video') {
+    if (m.type === 'youtube') {
+      media = document.createElement('img');
+      media.src = 'https://img.youtube.com/vi/' + m.yt + '/hqdefault.jpg';
+      media.alt = m.title;
+    } else if (m.type === 'video') {
       media = document.createElement('video');
       media.src = m.video;
       media.muted = true; media.loop = true; media.autoplay = true;
@@ -379,7 +386,7 @@ function render() {
       }
     };
 
-    if (m.type === 'video') {
+    if (m.type === 'video' || m.type === 'youtube') {
       const badge = document.createElement('div');
       badge.className = 'type-badge';
       badge.textContent = '▶ відео';
@@ -413,6 +420,7 @@ function openModal() {
   photoData = null; mediaType = 'photo'; pendingVideoFile = null;
   PREVIEW.hidden = true; PREVIEW_V.hidden = true; PREVIEW_V.removeAttribute('src'); FILE.value = '';
   TITLE.value = ''; DATE.value = new Date().toISOString().slice(0, 10);
+  document.getElementById('ytLink').value = '';
 }
 function closeModal() { MODAL.classList.remove('open'); }
 
@@ -462,6 +470,17 @@ document.getElementById('saveBtn').onclick = () => {
   const btn = document.getElementById('saveBtn');
   const title = TITLE.value.trim() || 'Спогад';
 
+  const yt = (document.getElementById('ytLink').value.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/) || [])[1];
+  if (yt) {
+    btn.textContent = 'Зберігаю...';
+    btn.disabled = true;
+    db.ref('memories').push({
+      title, date: DATE.value, type: 'youtube', yt,
+      createdAt: firebase.database.ServerValue.TIMESTAMP
+    }).then(() => { closeModal(); btn.textContent = 'Зберегти ❤'; btn.disabled = false; });
+    return;
+  }
+
   if (mediaType === 'video') {
     if (!pendingVideoFile) { alert('Додай відео 🙂'); return; }
     btn.textContent = 'Завантажую відео...';
@@ -496,12 +515,17 @@ document.getElementById('saveBtn').onclick = () => {
 function openLightbox(m) {
   const lbImg = document.getElementById('lbImg');
   const lbVideo = document.getElementById('lbVideo');
-  if (m.type === 'video') {
-    lbImg.hidden = true;
+  const lbFrame = document.getElementById('lbFrame');
+  lbImg.hidden = true;
+  lbVideo.hidden = true; lbVideo.pause && lbVideo.pause(); lbVideo.removeAttribute('src');
+  lbFrame.hidden = true; lbFrame.src = '';
+  if (m.type === 'youtube') {
+    lbFrame.hidden = false;
+    lbFrame.src = 'https://www.youtube.com/embed/' + m.yt + '?autoplay=1&rel=0';
+  } else if (m.type === 'video') {
     lbVideo.hidden = false;
     lbVideo.src = m.video;
   } else {
-    lbVideo.hidden = true; lbVideo.removeAttribute('src');
     lbImg.hidden = false;
     lbImg.src = m.photo;
   }
