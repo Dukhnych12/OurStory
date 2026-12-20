@@ -147,6 +147,7 @@
   .song-results { max-height: 210px; overflow-y: auto; border: 1px solid #e5c5c5; border-radius: 10px; margin: -8px 0 14px; }
   .song-result { display: flex; gap: 10px; padding: 8px 10px; cursor: pointer; align-items: center; }
   .song-result:hover { background: #fdecec; }
+  .song-result.sp { box-shadow: inset 3px 0 0 #1DB954; }
   .song-result img { width: 62px; height: 40px; object-fit: cover; border-radius: 6px; background: #eee; flex: none; }
   .song-result .t { font-size: .85rem; font-weight: 600; line-height: 1.25; }
   .song-result .c { font-size: .75rem; opacity: .6; }
@@ -365,6 +366,10 @@ const firebaseConfig = {
 
 /* Ключ YouTube Data API — для пошуку пісень (див. інструкцію) */
 const YT_API_KEY = "ВСТАВ_СВІЙ_API_КЛЮЧ";
+
+/* URL Cloud Function для пошуку Spotify — встав після деплою, наприклад:
+   https://us-central1-our-story-37930.cloudfunctions.net/spotifySearch */
+const SPOTIFY_SEARCH_URL = "https://spotifysearch-eyq2m724eq-uc.a.run.app";
 
 let db = null;
 let memories = [];
@@ -585,32 +590,58 @@ SONG_SEARCH.addEventListener('input', () => {
 });
 
 async function searchSongs(q) {
-  if (YT_API_KEY.includes('ВСТАВ')) return;
-  try {
-    const r = await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=8&q='
-      + encodeURIComponent(q) + '&key=' + YT_API_KEY);
-    if (!r.ok) return;
-    const d = await r.json();
-    const box = document.getElementById('songResults');
-    box.innerHTML = '';
-    (d.items || []).forEach(it => {
-      const row = document.createElement('div');
-      row.className = 'song-result';
-      const img = document.createElement('img');
-      img.src = it.snippet.thumbnails.default.url;
-      img.alt = '';
-      const txt = document.createElement('div');
-      const t = document.createElement('div'); t.className = 't';
-      t.textContent = it.snippet.title;
-      const c = document.createElement('div'); c.className = 'c';
-      c.textContent = it.snippet.channelTitle;
-      txt.append(t, c);
-      row.append(img, txt);
-      row.onclick = () => pickSong({ id: it.id.videoId, title: it.snippet.title, channel: it.snippet.channelTitle });
-      box.appendChild(row);
-    });
-    box.hidden = box.children.length === 0;
-  } catch (e) { /* мовчки ігноруємо, поле лишається для вставки посилання */ }
+  const box = document.getElementById('songResults');
+  box.innerHTML = '';
+  box.hidden = true;
+  const jobs = [];
+
+  /* YouTube */
+  if (!YT_API_KEY.includes('ВСТАВ')) {
+    jobs.push(
+      fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=6&q='
+        + encodeURIComponent(q) + '&key=' + YT_API_KEY)
+        .then(r => r.ok ? r.json() : null)
+        .then(d => (d && d.items ? d.items.map(it => ({
+          source: 'yt', id: it.id.videoId, title: it.snippet.title,
+          sub: it.snippet.channelTitle, thumb: it.snippet.thumbnails.default.url
+        })) : []))
+        .catch(() => [])
+    );
+  }
+
+  /* Spotify (через нашу Cloud Function) */
+  if (SPOTIFY_SEARCH_URL) {
+    jobs.push(
+      fetch(SPOTIFY_SEARCH_URL + '?q=' + encodeURIComponent(q))
+        .then(r => r.ok ? r.json() : null)
+        .then(d => (d && d.items ? d.items.map(it => ({
+          source: 'sp', id: it.id, title: it.title,
+          sub: it.artist, thumb: it.thumb
+        })) : []))
+        .catch(() => [])
+    );
+  }
+
+  if (!jobs.length) return;
+  const results = (await Promise.all(jobs)).flat();
+
+  results.forEach(s => {
+    const row = document.createElement('div');
+    row.className = 'song-result' + (s.source === 'sp' ? ' sp' : '');
+    const img = document.createElement('img');
+    img.src = s.thumb || '';
+    img.alt = '';
+    const txt = document.createElement('div');
+    const t = document.createElement('div'); t.className = 't';
+    t.textContent = s.title;
+    const c = document.createElement('div'); c.className = 'c';
+    c.textContent = (s.sub || '') + (s.source === 'sp' ? ' · Spotify' : ' · YouTube');
+    txt.append(t, c);
+    row.append(img, txt);
+    row.onclick = () => pickSong({ source: s.source, id: s.id, title: s.title, channel: s.sub });
+    box.appendChild(row);
+  });
+  box.hidden = box.children.length === 0;
 }
 
 function pickSong(s) {
@@ -663,12 +694,17 @@ document.getElementById('saveBtn').onclick = () => {
   const btn = document.getElementById('saveBtn');
   const title = TITLE.value.trim() || 'Спогад';
 
-  const song = pickedSong ? pickedSong.id
-    : (SONG_SEARCH.value.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/) || [])[1] || null;
-
-  const spMatch = SONG_SEARCH.value.match(/open\.spotify\.com\/(track|album|playlist)\/([A-Za-z0-9]+)/)
-    || SONG_SEARCH.value.match(/spotify:(track|album|playlist):([A-Za-z0-9]+)/);
-  const spotify = !pickedSong && spMatch ? { kind: spMatch[1], id: spMatch[2] } : null;
+  let song = null;
+  let spotify = null;
+  if (pickedSong) {
+    if (pickedSong.source === 'sp') spotify = { kind: 'track', id: pickedSong.id };
+    else song = pickedSong.id;
+  } else {
+    song = (SONG_SEARCH.value.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/) || [])[1] || null;
+    const spMatch = SONG_SEARCH.value.match(/open\.spotify\.com\/(track|album|playlist)\/([A-Za-z0-9]+)/)
+      || SONG_SEARCH.value.match(/spotify:(track|album|playlist):([A-Za-z0-9]+)/);
+    if (spMatch) spotify = { kind: spMatch[1], id: spMatch[2] };
+  }
 
   const hasVideo = (mediaType === 'video' && !!pendingVideoFile);
   if (!hasVideo && !photoData && !song && !spotify) {
