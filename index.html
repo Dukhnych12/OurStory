@@ -223,6 +223,7 @@
     display: none;
   }
   .yt-float.open { display: block; }
+  .yt-float.spotify { width: 300px; height: 152px; aspect-ratio: auto; }
   .yt-float iframe { width: 100%; height: 100%; border: 0; }
   .yt-float .close-float {
     position: absolute; top: 4px; right: 4px; z-index: 2;
@@ -304,7 +305,7 @@
     <input type="text" id="title" placeholder="Назва спогаду (напр. «Перша прогулянка»)">
     <input type="date" id="date">
     <input type="text" id="ytLink" placeholder="або встав посилання на YouTube-відео замість файлу">
-    <input type="text" id="songSearch" placeholder="🎵 пісня цього спогаду — введи назву або виконавця" autocomplete="off">
+    <input type="text" id="songSearch" placeholder="🎵 назва пісні для пошуку, або посилання Spotify / YouTube" autocomplete="off">
     <div class="song-results" id="songResults" hidden></div>
     <div class="song-picked" id="songPicked" hidden>
       <span id="songPickedName"></span>
@@ -353,7 +354,7 @@ const firebaseConfig = {
 };
 
 /* Ключ YouTube Data API — для пошуку пісень (див. інструкцію) */
-const YT_API_KEY = "AIzaSyDVoLix69-ETYPPrGv0Y-OKkWk3d_ars3Q";
+const YT_API_KEY = "ВСТАВ_СВІЙ_API_КЛЮЧ";
 
 let db = null;
 let memories = [];
@@ -440,7 +441,7 @@ function render() {
       lab.className = 'label';
       lab.textContent = '♫';
       media.appendChild(lab);
-      if (m.song || m.songUrl) media.onclick = (e) => { e.stopPropagation(); toggleSong(m.song, media, m.songUrl, { title: m.songTitle, channel: m.songArtist }); };
+      if (m.song || m.songUrl || m.spotify) media.onclick = (e) => { e.stopPropagation(); toggleSong(m.song, media, m.songUrl, { title: m.songTitle, channel: m.songArtist, spotify: m.spotify, spotifyKind: m.spotifyKind }); };
     } else if (m.type === 'youtube') {
       media = document.createElement('img');
       media.src = 'https://img.youtube.com/vi/' + m.yt + '/hqdefault.jpg';
@@ -481,12 +482,12 @@ function render() {
       card.appendChild(badge);
     }
 
-    if ((m.song || m.songUrl) && m.type !== 'song') {
+    if ((m.song || m.songUrl || m.spotify) && m.type !== 'song') {
       const sb = document.createElement('button');
       sb.className = 'song-badge';
       sb.textContent = '♫';
       sb.title = 'Пісня цього спогаду';
-      sb.onclick = (e) => { e.stopPropagation(); toggleSong(m.song, sb, m.songUrl, { title: m.songTitle, channel: m.songArtist }); };
+      sb.onclick = (e) => { e.stopPropagation(); toggleSong(m.song, sb, m.songUrl, { title: m.songTitle, channel: m.songArtist, spotify: m.spotify, spotifyKind: m.spotifyKind }); };
       card.appendChild(sb);
     }
 
@@ -640,8 +641,12 @@ document.getElementById('saveBtn').onclick = () => {
   const song = pickedSong ? pickedSong.id
     : (SONG_SEARCH.value.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/) || [])[1] || null;
 
+  const spMatch = SONG_SEARCH.value.match(/open\.spotify\.com\/(track|album|playlist)\/([A-Za-z0-9]+)/)
+    || SONG_SEARCH.value.match(/spotify:(track|album|playlist):([A-Za-z0-9]+)/);
+  const spotify = !pickedSong && spMatch ? { kind: spMatch[1], id: spMatch[2] } : null;
+
   const hasVideo = (mediaType === 'video' && !!pendingVideoFile);
-  if (!yt && !hasVideo && !photoData && !song && !pendingSongFile) {
+  if (!yt && !hasVideo && !photoData && !song && !spotify && !pendingSongFile) {
     alert('Додай фото, відео або пісню 🙂');
     return;
   }
@@ -665,7 +670,9 @@ document.getElementById('saveBtn').onclick = () => {
       createdAt: firebase.database.ServerValue.TIMESTAMP,
       song, songUrl: songUrl || null,
       songTitle: pickedSong ? pickedSong.title : null,
-      songArtist: pickedSong ? pickedSong.channel : null
+      songArtist: pickedSong ? pickedSong.channel : null,
+      spotify: spotify ? spotify.id : null,
+      spotifyKind: spotify ? spotify.kind : null
     };
     if (yt)            { payload.type = 'youtube'; payload.yt = yt; }
     else if (videoUrl) { payload.type = 'video';  payload.video = videoUrl; }
@@ -721,9 +728,9 @@ let lbCurrent = null;
 
 /* клік по великій платівці в перегляді — відтворення */
 document.getElementById('lbVinyl').onclick = () => {
-  if (lbCurrent && (lbCurrent.song || lbCurrent.songUrl)) {
+  if (lbCurrent && (lbCurrent.song || lbCurrent.songUrl || lbCurrent.spotify)) {
     toggleSong(lbCurrent.song, document.getElementById('lbVinyl'), lbCurrent.songUrl,
-      { title: lbCurrent.songTitle, channel: lbCurrent.songArtist });
+      { title: lbCurrent.songTitle, channel: lbCurrent.songArtist, spotify: lbCurrent.spotify, spotifyKind: lbCurrent.spotifyKind });
   }
 };
 
@@ -750,7 +757,7 @@ function stopSong() {
   }
   const frame = document.getElementById('ytFrame');
   frame.src = '';
-  document.getElementById('ytFloat').classList.remove('open');
+  document.getElementById('ytFloat').classList.remove('open', 'spotify');
   document.getElementById('playerBar').hidden = true;
   document.getElementById('pbSeek').value = 0;
   document.getElementById('pbCur').textContent = '0:00';
@@ -770,6 +777,14 @@ function toggleSong(ytId, btn, mp3Url, info) {
   currentSongBtn = btn;
   currentSongInfo = info || {};
   markPlaying(btn);
+  if (info && info.spotify) {
+    /* Spotify: вбудований плеєр з обкладинкою (на iOS грає після тапу по плеєру) */
+    const frame = document.getElementById('ytFrame');
+    frame.src = 'https://open.spotify.com/embed/' + info.spotifyKind + '/' + info.spotify + '?utm_source=generator';
+    const fl = document.getElementById('ytFloat');
+    fl.classList.add('open', 'spotify');
+    return;
+  }
   if (mp3Url) {
     audio.src = mp3Url;
     audio.play().catch(() => {});
