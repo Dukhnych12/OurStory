@@ -153,10 +153,6 @@
   .song-picked { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fdecec; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: .9rem; }
   .song-picked button { border: none; background: none; cursor: pointer; font-size: 15px; color: #a97a7a; }
 
-  .song-file-row { display: flex; align-items: center; gap: 10px; margin: -4px 0 14px; }
-  .song-file-row .btn-cancel { flex: none; padding: 10px 14px; font-size: .9rem; }
-  #songFileName { font-size: .85rem; color: #a97a7a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
   /* повноцінний програвач */
   .player-bar {
     position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
@@ -323,18 +319,12 @@
     </div>
     <input type="text" id="title" placeholder="Назва спогаду (напр. «Перша прогулянка»)">
     <input type="date" id="date">
-    <input type="text" id="ytLink" placeholder="або встав посилання на YouTube-відео замість файлу">
     <input type="text" id="songSearch" placeholder="🎵 назва пісні для пошуку, або посилання Spotify / YouTube" autocomplete="off">
     <div class="song-results" id="songResults" hidden></div>
     <div class="song-picked" id="songPicked" hidden>
       <span id="songPickedName"></span>
       <button type="button" id="songClear" title="Прибрати">✕</button>
     </div>
-    <div class="song-file-row">
-      <button type="button" class="btn btn-cancel" id="songFileBtn">🎵 або вибрати mp3-файл</button>
-      <span id="songFileName"></span>
-    </div>
-    <input type="file" id="songFile" accept="audio/*" hidden>
     <div class="modal-actions">
       <button class="btn btn-cancel" id="cancelBtn">Скасувати</button>
       <button class="btn btn-save" id="saveBtn">Зберегти ❤</button>
@@ -398,13 +388,11 @@ const COUNT    = document.getElementById('count');
 const STATUS   = document.getElementById('status');
 const LIGHTBOX = document.getElementById('lightbox');
 const PREVIEW_V = document.getElementById('previewVideo');
-const SONG_FILE = document.getElementById('songFile');
 const SONG_SEARCH = document.getElementById('songSearch');
 
 let photoData = null;
 let mediaType = 'photo';
 let pendingVideoFile = null;
-let pendingSongFile = null;
 let pickedSong = null;
 let searchTimer = null;
 let demoShown = false;
@@ -550,14 +538,11 @@ function openModal() {
   photoData = null; mediaType = 'photo'; pendingVideoFile = null;
   PREVIEW.hidden = true; PREVIEW_V.hidden = true; PREVIEW_V.removeAttribute('src'); FILE.value = '';
   TITLE.value = ''; DATE.value = new Date().toISOString().slice(0, 10);
-  document.getElementById('ytLink').value = '';
   SONG_SEARCH.value = '';
   pickedSong = null;
   document.getElementById('songPicked').hidden = true;
   document.getElementById('songResults').hidden = true;
   document.getElementById('songResults').innerHTML = '';
-  pendingSongFile = null; SONG_FILE.value = '';
-  document.getElementById('songFileName').textContent = '';
 }
 function closeModal() { MODAL.classList.remove('open'); }
 
@@ -586,13 +571,6 @@ DROP.ondragover = (e) => { e.preventDefault(); DROP.classList.add('over'); };
 DROP.ondragleave = () => DROP.classList.remove('over');
 DROP.ondrop = (e) => { e.preventDefault(); DROP.classList.remove('over'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); };
 FILE.onchange = () => { if (FILE.files[0]) loadFile(FILE.files[0]); };
-
-document.getElementById('songFileBtn').onclick = () => SONG_FILE.click();
-SONG_FILE.onchange = () => {
-  const f = SONG_FILE.files[0];
-  pendingSongFile = f || null;
-  document.getElementById('songFileName').textContent = f ? ('✓ ' + f.name) : '';
-};
 
 /* ===== Пошук пісень у YouTube ===== */
 SONG_SEARCH.addEventListener('input', () => {
@@ -685,7 +663,6 @@ document.getElementById('saveBtn').onclick = () => {
   const btn = document.getElementById('saveBtn');
   const title = TITLE.value.trim() || 'Спогад';
 
-  const yt = (document.getElementById('ytLink').value.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/) || [])[1] || null;
   const song = pickedSong ? pickedSong.id
     : (SONG_SEARCH.value.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/) || [])[1] || null;
 
@@ -694,7 +671,7 @@ document.getElementById('saveBtn').onclick = () => {
   const spotify = !pickedSong && spMatch ? { kind: spMatch[1], id: spMatch[2] } : null;
 
   const hasVideo = (mediaType === 'video' && !!pendingVideoFile);
-  if (!yt && !hasVideo && !photoData && !song && !spotify && !pendingSongFile) {
+  if (!hasVideo && !photoData && !song && !spotify) {
     alert('Додай фото, відео або пісню 🙂');
     return;
   }
@@ -702,28 +679,22 @@ document.getElementById('saveBtn').onclick = () => {
   btn.textContent = 'Зберігаю...';
   btn.disabled = true;
 
-  const uploadSong = pendingSongFile
-    ? firebase.storage().ref('songs/' + Date.now() + '_' + pendingSongFile.name.replace(/[^\w.\-]/g, '_'))
-        .put(pendingSongFile).then(s => s.ref.getDownloadURL())
-    : Promise.resolve(null);
-
   const uploadVideo = hasVideo
     ? firebase.storage().ref('videos/' + Date.now() + '_' + pendingVideoFile.name.replace(/[^\w.\-]/g, '_'))
         .put(pendingVideoFile).then(s => s.ref.getDownloadURL())
     : Promise.resolve(null);
 
-  Promise.all([uploadSong, uploadVideo]).then(([songUrl, videoUrl]) => {
+  uploadVideo.then((videoUrl) => {
     const payload = {
       title, date: DATE.value,
       createdAt: firebase.database.ServerValue.TIMESTAMP,
-      song, songUrl: songUrl || null,
+      song, songUrl: null,
       songTitle: pickedSong ? pickedSong.title : null,
       songArtist: pickedSong ? pickedSong.channel : null,
       spotify: spotify ? spotify.id : null,
       spotifyKind: spotify ? spotify.kind : null
     };
-    if (yt)            { payload.type = 'youtube'; payload.yt = yt; }
-    else if (videoUrl) { payload.type = 'video';  payload.video = videoUrl; }
+    if (videoUrl)      { payload.type = 'video';  payload.video = videoUrl; }
     else if (photoData) { payload.type = 'photo';  payload.photo = photoData; }
     else               { payload.type = 'song'; }
     return db.ref('memories').push(payload);
