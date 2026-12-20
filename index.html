@@ -80,10 +80,12 @@
   .card .date { margin-top: 4px; opacity: .55; font-size: .92rem; }
 
   .card .del {
-    position: absolute; top: 8px; right: 10px;
+    position: absolute; top: 20px; left: 20px;
     border: none; background: rgba(0,0,0,.45); color: #fff;
-    width: 28px; height: 28px; border-radius: 50%;
-    cursor: pointer; font-size: 14px; opacity: 0; transition: opacity .2s;
+    width: 30px; height: 30px; border-radius: 50%;
+    cursor: pointer; font-size: 13px; opacity: 0; transition: opacity .2s;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,.2);
   }
   .card:hover .del { opacity: 1; }
 
@@ -188,24 +190,33 @@
   .lightbox img { max-width: 92vw; max-height: 75vh; border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
   .lightbox h3 { color: #fff; font-size: 1.5rem; }
   .lightbox p { color: rgba(255,255,255,.7); }
+  .lb-play {
+    margin-top: 14px; padding: 11px 24px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.4); background: rgba(255,255,255,.1);
+    color: #fff; font-size: .95rem; cursor: pointer; font-family: inherit;
+    transition: background .2s, border-color .2s;
+    max-width: 90vw;
+  }
+  .lb-play:hover, .lb-play.playing { background: var(--pink-deep); border-color: var(--pink-deep); }
   .lightbox .close { position: absolute; top: 20px; right: 26px; background: none; border: none; color: #fff; font-size: 36px; cursor: pointer; }
 
   .card video { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 3px; display: block; background: #000; }
   .type-badge {
-    position: absolute; top: 8px; left: 10px;
+    position: absolute; bottom: 8px; left: 10px;
     background: rgba(0,0,0,.5); color: #fff;
     font-size: 12px; padding: 3px 10px; border-radius: 999px;
   }
 
   .song-badge {
-    position: absolute; top: 8px; right: 44px;
-    width: 30px; height: 30px; border-radius: 50%;
-    border: none; background: var(--pink-deep); color: #fff;
-    cursor: pointer; font-size: 14px;
+    position: absolute; top: 20px; right: 20px;
+    width: 32px; height: 32px; border-radius: 50%;
+    border: none; background: rgba(232,138,138,.95); color: #fff;
+    cursor: pointer; font-size: 15px;
     display: flex; align-items: center; justify-content: center;
     transition: transform .2s;
+    box-shadow: 0 4px 10px rgba(0,0,0,.2);
   }
-  .song-badge:hover { transform: scale(1.12); }
+  .song-badge:hover { transform: scale(1.1); }
   .song-badge.playing { background: #7a4f4f; animation: spin 3.5s linear infinite; }
 
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -332,6 +343,7 @@
   <div class="vinyl lb-vinyl" id="lbVinyl" hidden><div class="label">♫</div></div>
   <h3 id="lbTitle"></h3>
   <p id="lbDate"></p>
+  <button class="lb-play" id="lbPlay" hidden></button>
 </div>
 
 <!-- Firebase -->
@@ -436,11 +448,14 @@ function render() {
     let media;
     if (m.type === 'song') {
       media = document.createElement('div');
-      media.className = 'vinyl';
-      const lab = document.createElement('div');
-      lab.className = 'label';
-      lab.textContent = '♫';
-      media.appendChild(lab);
+      const cached = m.spotify ? spMetaCache[m.spotifyKind + ':' + m.spotify] : null;
+      fillSongMedia(media, cached, m);
+      if (cached) applySpMeta(m, cached);
+      if (m.spotify) {
+        getSpotifyMeta(m.spotifyKind, m.spotify).then(meta => {
+          if (meta) { applySpMeta(m, meta); fillSongMedia(media, meta, m); }
+        });
+      }
       if (m.song || m.songUrl || m.spotify) media.onclick = (e) => { e.stopPropagation(); toggleSong(m.song, media, m.songUrl, { title: m.songTitle, channel: m.songArtist, spotify: m.spotify, spotifyKind: m.spotifyKind }); };
     } else if (m.type === 'youtube') {
       media = document.createElement('img');
@@ -701,7 +716,21 @@ function openLightbox(m) {
   const lbVinyl = document.getElementById('lbVinyl');
   lbVinyl.hidden = true; lbVinyl.classList.remove('spin');
   if (m.type === 'song') {
-    lbVinyl.hidden = false;
+    const meta = m.spMeta || (m.spotify ? spMetaCache[m.spotifyKind + ':' + m.spotify] : null);
+    if (meta && meta.thumb) {
+      lbImg.hidden = false;
+      lbImg.src = meta.thumb;
+    } else {
+      lbVinyl.hidden = false;
+      if (m.spotify) {
+        getSpotifyMeta(m.spotifyKind, m.spotify).then(mm => {
+          if (mm && lbCurrent === m && LIGHTBOX.classList.contains('open')) {
+            applySpMeta(m, mm);
+            openLightbox(m);
+          }
+        });
+      }
+    }
   } else if (m.type === 'youtube') {
     lbFrame.hidden = false;
     lbFrame.src = 'https://www.youtube.com/embed/' + m.yt + '?autoplay=1&rel=0';
@@ -714,6 +743,20 @@ function openLightbox(m) {
   }
   document.getElementById('lbTitle').textContent = m.title;
   document.getElementById('lbDate').textContent = fmtDate(m.date);
+  const lbPlay = document.getElementById('lbPlay');
+  if (m.song || m.songUrl || m.spotify) {
+    lbPlay.textContent = m.songTitle
+      ? ('♫ ' + m.songTitle + (m.songArtist ? ' — ' + m.songArtist : ''))
+      : (m.spotify ? '▶ Слухати у Spotify' : '▶ Слухати пісню');
+    lbPlay.hidden = false;
+    lbPlay.onclick = (e) => {
+      e.stopPropagation();
+      lbPlay.dataset.orig = lbPlay.textContent;
+      toggleSong(m.song, lbPlay, m.songUrl, { title: m.songTitle, channel: m.songArtist, spotify: m.spotify, spotifyKind: m.spotifyKind });
+    };
+  } else {
+    lbPlay.hidden = true;
+  }
   lbCurrent = m;
   LIGHTBOX.classList.add('open');
 }
@@ -743,7 +786,7 @@ function markPlaying(btn) {
 function markPaused(btn) {
   btn.classList.remove('playing');
   document.querySelectorAll('.vinyl.spin').forEach(v => v.classList.remove('spin'));
-  if (btn.tagName === 'BUTTON') btn.textContent = '♫';
+  if (btn.tagName === 'BUTTON') btn.textContent = btn.dataset.orig || '♫';
 }
 
 function stopSong() {
@@ -877,6 +920,48 @@ async function fetchYtAudioUrl(id) {
     } catch (e) { /* пробуємо наступний інстанс */ }
   }
   return null;
+}
+
+/* ===== Метадані Spotify (обкладинка, назва, виконавець) ===== */
+const spMetaCache = JSON.parse(localStorage.getItem('spmeta') || '{}');
+
+async function getSpotifyMeta(kind, id) {
+  const key = kind + ':' + id;
+  if (spMetaCache[key]) return spMetaCache[key];
+  try {
+    const r = await fetch('https://open.spotify.com/oembed?url='
+      + encodeURIComponent('https://open.spotify.com/' + kind + '/' + id));
+    if (!r.ok) return null;
+    const d = await r.json();
+    const meta = { title: d.title, artist: d.author_name, thumb: d.thumbnail_url };
+    spMetaCache[key] = meta;
+    localStorage.setItem('spmeta', JSON.stringify(spMetaCache));
+    return meta;
+  } catch (e) { return null; }
+}
+
+function applySpMeta(m, meta) {
+  m.spMeta = meta;
+  if (!m.songTitle && meta.title) m.songTitle = meta.title;
+  if (!m.songArtist && meta.artist) m.songArtist = meta.artist;
+}
+
+function fillSongMedia(container, meta, m) {
+  container.innerHTML = '';
+  if (meta && meta.thumb) {
+    container.className = '';
+    const img = document.createElement('img');
+    img.src = meta.thumb;
+    img.alt = meta.title || m.title;
+    img.style.cssText = 'width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:3px;display:block;';
+    container.appendChild(img);
+  } else {
+    container.className = 'vinyl';
+    const lab = document.createElement('div');
+    lab.className = 'label';
+    lab.textContent = '♫';
+    container.appendChild(lab);
+  }
 }
 
 /* ===== Плаваючі сердечка ===== */
