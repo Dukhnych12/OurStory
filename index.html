@@ -40,6 +40,10 @@
     font-size: .9rem;
   }
 
+  .sort-row { margin-top: 14px; display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; position: relative; z-index: 1; }
+  .sort-btn { border: 1px solid rgba(0,0,0,.12); background: rgba(255,255,255,.5); padding: 6px 16px; border-radius: 999px; cursor: pointer; font-family: inherit; font-size: .85rem; color: var(--ink); transition: background .2s, color .2s; }
+  .sort-btn.active { background: var(--pink-deep); color: #fff; border-color: var(--pink-deep); }
+
   .status {
     margin-top: 10px;
     font-size: .85rem;
@@ -271,6 +275,10 @@
   <p>Кожен момент — це скарб. Зберігаємо їх тут.</p>
   <div class="counter">Збережено спогадів: <span id="count">0</span></div>
   <div class="status" id="status"></div>
+  <div class="sort-row">
+    <button class="sort-btn" id="sortNew">Найновіші</button>
+    <button class="sort-btn" id="sortDate">За датою спогаду</button>
+  </div>
 </header>
 
 <main class="grid" id="grid">
@@ -400,6 +408,7 @@ let pendingSongFile = null;
 let pickedSong = null;
 let searchTimer = null;
 let demoShown = false;
+let sortMode = localStorage.getItem('sortMode') || 'new';
 
 /* ===== Отримання даних у реальному часі ===== */
 if (db) {
@@ -426,7 +435,15 @@ function render() {
   GRID.querySelectorAll('.card').forEach(c => c.remove());
 
   /* Якщо база порожня і ми ще не показували приклад — показуємо один раз */
-  if (memories.length === 0 && !demoShown && db) {
+  /* пунктирна картка завжди першою */
+  GRID.insertBefore(ADD_CARD, GRID.firstChild);
+
+  let list = memories.slice();
+  if (sortMode === 'date') {
+    list.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  }
+
+  if (list.length === 0 && !demoShown && db) {
     demoShown = true;
     const demo = document.createElement('div');
     demo.className = 'card';
@@ -436,10 +453,10 @@ function render() {
     const h = document.createElement('h3'); h.textContent = 'Тут будуть наші спогади';
     const d = document.createElement('div'); d.className = 'date'; d.textContent = 'Додай перший!';
     demo.append(img, h, d);
-    GRID.insertBefore(demo, ADD_CARD);
+    GRID.appendChild(demo);
   }
 
-  memories.forEach((m, i) => {
+  list.forEach((m, i) => {
     const card = document.createElement('div');
     card.className = 'card';
     card.style.setProperty('--tilt', ((i % 2 ? 1 : -1) * (1 + i % 3)) + 'deg');
@@ -508,7 +525,7 @@ function render() {
 
     card.append(media, h, d, del);
     card.onclick = () => openLightbox(m);
-    GRID.insertBefore(card, ADD_CARD);
+    GRID.appendChild(card);
   });
   COUNT.textContent = memories.length;
 }
@@ -545,6 +562,22 @@ function openModal() {
 function closeModal() { MODAL.classList.remove('open'); }
 
 ADD_CARD.onclick = openModal;
+
+/* ===== Сортування ===== */
+const SORT_NEW = document.getElementById('sortNew');
+const SORT_DATE = document.getElementById('sortDate');
+
+function setSort(mode) {
+  sortMode = mode;
+  localStorage.setItem('sortMode', mode);
+  SORT_NEW.classList.toggle('active', mode === 'new');
+  SORT_DATE.classList.toggle('active', mode === 'date');
+  render();
+}
+SORT_NEW.onclick = () => setSort('new');
+SORT_DATE.onclick = () => setSort('date');
+SORT_NEW.classList.toggle('active', sortMode === 'new');
+SORT_DATE.classList.toggle('active', sortMode === 'date');
 document.getElementById('cancelBtn').onclick = closeModal;
 MODAL.onclick = (e) => { if (e.target === MODAL) closeModal(); };
 
