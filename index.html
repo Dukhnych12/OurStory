@@ -7,6 +7,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Наші спогади">
+<meta name="theme-color" content="#e35d7c">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -592,6 +599,32 @@ SONG_SEARCH.addEventListener('input', () => {
   searchTimer = setTimeout(() => searchSongs(q), 500);
 });
 
+/* Пошук через Piped — без API-ключа, працює відразу */
+async function pipedSongSearch(q) {
+  for (const base of [...PIPED_INSTANCES].reverse()) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 6000);
+      const r = await fetch(base + '/search?q=' + encodeURIComponent(q) + '&filter=music_songs', { signal: ctrl.signal });
+      clearTimeout(t);
+      if (!r.ok) continue;
+      const d = await r.json();
+      return (d.items || [])
+        .filter(it => it.type === 'stream')
+        .slice(0, 6)
+        .map(it => ({
+          source: 'yt',
+          id: (String(it.url || '').match(/v=([\w-]{11})/) || [])[1] || null,
+          title: it.title || it.name || '',
+          sub: it.uploaderName || '',
+          thumb: it.thumbnail || ''
+        }))
+        .filter(s => s.id);
+    } catch (e) { /* пробуємо наступну інстанцію */ }
+  }
+  return [];
+}
+
 async function searchSongs(q) {
   const box = document.getElementById('songResults');
   box.innerHTML = '';
@@ -610,6 +643,9 @@ async function searchSongs(q) {
         })) : []))
         .catch(() => [])
     );
+  } else {
+    /* без ключа YouTube шукаємо через Piped */
+    jobs.push(pipedSongSearch(q));
   }
 
   /* Spotify (через нашу Cloud Function) */
@@ -1022,6 +1058,11 @@ setInterval(spawnHeart, 1400);
 for (let i = 0; i < 5; i++) setTimeout(spawnHeart, i * 400);
 
 render();
+
+/* ===== PWA: реєстрація Service Worker (лише на https, не на file://) ===== */
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 </script>
 </body>
 </html>
