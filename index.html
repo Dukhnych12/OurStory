@@ -4,20 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Наші спогади</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
   :root {
-    --pink: #f7c8c8;
-    --pink-deep: #e88a8a;
-    --ink: #3a2e2e;
+    --pink: #ffd9e0;
+    --pink-deep: #e35d7c;
+    --ink: #46283a;
     --card: #ffffff;
   }
 
   body {
-    font-family: 'Segoe UI', system-ui, sans-serif;
+    font-family: 'Manrope', 'Segoe UI', system-ui, sans-serif;
     min-height: 100vh;
-    background: linear-gradient(160deg, #ffe3e3 0%, #f7c8c8 45%, #f0b8c0 100%);
+    background: linear-gradient(160deg, #fff0f3 0%, #ffd9e2 40%, #ffc9d6 100%);
     color: var(--ink);
     overflow-x: hidden;
   }
@@ -27,7 +30,7 @@
     padding: 60px 20px 20px;
   }
 
-  header h1 { font-size: clamp(2.2rem, 6vw, 3.5rem); font-weight: 700; letter-spacing: 1px; }
+  header h1 { font-family: 'Marck Script', cursive; font-size: clamp(2.6rem, 7vw, 4rem); font-weight: 400; letter-spacing: 0; }
   header h1 .heart { color: var(--pink-deep); }
   header p { margin-top: 10px; opacity: .65; font-size: 1.05rem; }
 
@@ -36,24 +39,24 @@
     margin-top: 16px;
     padding: 6px 18px;
     border-radius: 999px;
-    background: rgba(255,255,255,.55);
+    background: rgba(255,255,255,.65);
     font-size: .9rem;
   }
 
   .sort-row { margin-top: 14px; display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; position: relative; z-index: 1; }
-  .sort-btn { border: 1px solid rgba(0,0,0,.12); background: rgba(255,255,255,.5); padding: 6px 16px; border-radius: 999px; cursor: pointer; font-family: inherit; font-size: .85rem; color: var(--ink); transition: background .2s, color .2s; }
+  .sort-btn { border: 1px solid rgba(0,0,0,.12); background: rgba(255,255,255,.6); padding: 6px 16px; border-radius: 999px; cursor: pointer; font-family: inherit; font-size: .85rem; color: var(--ink); transition: background .2s, color .2s; }
   .sort-btn.active { background: var(--pink-deep); color: #fff; border-color: var(--pink-deep); }
 
   .status {
     margin-top: 10px;
     font-size: .85rem;
-    color: #b07676;
+    color: #c06a8a;
     min-height: 1.2em;
   }
 
   .bg-heart {
     position: fixed; bottom: -40px; font-size: 22px;
-    color: rgba(232,138,138,.35);
+    color: rgba(227,93,124,.4);
     animation: floatUp linear infinite;
     pointer-events: none; z-index: 0;
   }
@@ -69,8 +72,8 @@
     position: relative;
     background: var(--card);
     padding: 14px 14px 18px;
-    border-radius: 6px;
-    box-shadow: 0 10px 30px rgba(0,0,0,.12);
+    border-radius: 20px;
+    box-shadow: 0 12px 34px rgba(190,80,110,.18);
     transform: rotate(var(--tilt, 0deg));
     transition: transform .25s ease, box-shadow .25s ease;
     cursor: pointer;
@@ -79,7 +82,7 @@
   .card:hover { transform: rotate(0deg) translateY(-6px) scale(1.02); box-shadow: 0 18px 40px rgba(0,0,0,.18); }
   @keyframes popIn { from { opacity: 0; transform: scale(.85); } to { opacity: 1; } }
 
-  .card img { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 3px; display: block; background: #eee; }
+  .card img { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 14px; display: block; background: #eee; }
   .card h3 { margin-top: 14px; font-size: 1.25rem; font-weight: 600; }
   .card .date { margin-top: 4px; opacity: .55; font-size: .92rem; }
 
@@ -96,7 +99,7 @@
   .add-card {
     position: relative;
     border: 3px dashed var(--pink-deep);
-    background: rgba(255,255,255,.35);
+    background: rgba(255,255,255,.45);
     border-radius: 6px; min-height: 360px;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
     cursor: pointer; color: var(--pink-deep);
@@ -130,29 +133,29 @@
   .modal-box h2 { margin-bottom: 18px; }
 
   .drop {
-    border: 2px dashed #d9a0a0; border-radius: 12px; padding: 26px 12px;
-    text-align: center; color: #a97a7a; cursor: pointer;
+    border: 2px dashed #e8b3c2; border-radius: 12px; padding: 26px 12px;
+    text-align: center; color: #b06a85; cursor: pointer;
     transition: background .2s; margin-bottom: 14px;
   }
-  .drop:hover, .drop.over { background: #fdf0f0; }
+  .drop:hover, .drop.over { background: #fdeef3; }
   .drop img { max-width: 100%; max-height: 180px; border-radius: 8px; margin-top: 10px; }
 
   .modal-box input[type="text"], .modal-box input[type="date"] {
     width: 100%; padding: 12px 14px; margin-bottom: 14px;
-    border: 1px solid #e5c5c5; border-radius: 10px;
+    border: 1px solid #f0cdd8; border-radius: 10px;
     font-size: 1rem; font-family: inherit;
   }
   .modal-box input:focus { outline: 2px solid var(--pink-deep); border-color: transparent; }
 
-  .song-results { max-height: 210px; overflow-y: auto; border: 1px solid #e5c5c5; border-radius: 10px; margin: -8px 0 14px; }
+  .song-results { max-height: 210px; overflow-y: auto; border: 1px solid #f0cdd8; border-radius: 10px; margin: -8px 0 14px; }
   .song-result { display: flex; gap: 10px; padding: 8px 10px; cursor: pointer; align-items: center; }
-  .song-result:hover { background: #fdecec; }
+  .song-result:hover { background: #fdeef3; }
   .song-result.sp { box-shadow: inset 3px 0 0 #1DB954; }
   .song-result img { width: 62px; height: 40px; object-fit: cover; border-radius: 6px; background: #eee; flex: none; }
   .song-result .t { font-size: .85rem; font-weight: 600; line-height: 1.25; }
   .song-result .c { font-size: .75rem; opacity: .6; }
-  .song-picked { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fdecec; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: .9rem; }
-  .song-picked button { border: none; background: none; cursor: pointer; font-size: 15px; color: #a97a7a; }
+  .song-picked { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fdeef3; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: .9rem; }
+  .song-picked button { border: none; background: none; cursor: pointer; font-size: 15px; color: #b06a85; }
 
   /* повноцінний програвач */
   .player-bar {
@@ -169,18 +172,18 @@
     font-size: 15px; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
   }
-  .pb-play:hover { background: #d76f6f; }
+  .pb-play:hover { background: #cf4a6e; }
   .pb-mid { flex: 1; min-width: 0; }
   .pb-title { font-size: .85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
   .pb-progress { display: flex; align-items: center; gap: 8px; font-size: .72rem; opacity: .8; }
   .pb-progress input[type="range"] { flex: 1; accent-color: var(--pink-deep); cursor: pointer; }
-  .pb-close { border: none; background: none; font-size: 15px; cursor: pointer; color: #a97a7a; flex: none; padding: 6px; }
+  .pb-close { border: none; background: none; font-size: 15px; cursor: pointer; color: #b06a85; flex: none; padding: 6px; }
 
   .modal-actions { display: flex; gap: 10px; }
   .btn { flex: 1; padding: 12px; border: none; border-radius: 10px; font-size: 1rem; font-weight: 600; cursor: pointer; font-family: inherit; }
   .btn-save { background: var(--pink-deep); color: #fff; }
-  .btn-save:hover { background: #d76f6f; }
-  .btn-cancel { background: #f1e4e4; color: var(--ink); }
+  .btn-save:hover { background: #cf4a6e; }
+  .btn-cancel { background: #f9e6ec; color: var(--ink); }
 
   .lightbox {
     position: fixed; inset: 0; background: rgba(20,10,10,.97);
@@ -201,7 +204,7 @@
   .lb-play:hover, .lb-play.playing { background: var(--pink-deep); border-color: var(--pink-deep); }
   .lightbox .close { position: absolute; top: 20px; right: 26px; background: none; border: none; color: #fff; font-size: 36px; cursor: pointer; }
 
-  .card video { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 3px; display: block; background: #000; }
+  .card video { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 14px; display: block; background: #000; }
   .type-badge {
     position: absolute; bottom: 8px; left: 10px;
     background: rgba(0,0,0,.5); color: #fff;
@@ -211,14 +214,14 @@
   .song-badge {
     position: absolute; top: 20px; right: 20px;
     width: 32px; height: 32px; border-radius: 50%;
-    border: none; background: rgba(232,138,138,.95); color: #fff;
+    border: none; background: rgba(227,93,124,.95); color: #fff;
     cursor: pointer; font-size: 15px;
     display: flex; align-items: center; justify-content: center;
     transition: transform .2s;
     box-shadow: 0 4px 10px rgba(0,0,0,.2);
   }
   .song-badge:hover { transform: scale(1.1); }
-  .song-badge.playing { background: #7a4f4f; animation: spin 3.5s linear infinite; }
+  .song-badge.playing { background: #8a3a55; animation: spin 3.5s linear infinite; }
 
   @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -369,7 +372,7 @@ const YT_API_KEY = "ВСТАВ_СВІЙ_API_КЛЮЧ";
 
 /* URL Cloud Function для пошуку Spotify — встав після деплою, наприклад:
    https://us-central1-our-story-37930.cloudfunctions.net/spotifySearch */
-const SPOTIFY_SEARCH_URL = "https://spotifysearch-eyq2m724eq-uc.a.run.app";
+const SPOTIFY_SEARCH_URL = "";
 
 let db = null;
 let memories = [];
